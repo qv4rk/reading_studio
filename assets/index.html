@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10131a">
+<title>Reading Room — FeistTech</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></div>
+  <div class="brand"><small>FEIST TECH<i>•</i><b>READING ROOM 3.0</b></small><h1 id="h1">Reading Room<span class="dot idle" id="dot"></span></h1></div>
+  <div class="hdr-r">
+    <button class="chip" id="memchip" aria-label="Memory">RAM …</button>
+    <span class="chip" id="savechip">Saved</span>
+    <button class="ib" id="gear" aria-label="Settings"></button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="deck" id="deck" aria-live="polite"></div>
+
+  <section class="view on" id="v-import">
+    <div class="card">
+      <h2>Your story</h2>
+      <p class="sub">Paste a chapter or a whole novella. The text stays on this device.</p>
+      <label class="f" for="title">Title</label>
+      <input class="in" id="title" autocomplete="off" placeholder="Story title (also names the exported audio folder)" style="margin-bottom:.6rem">
+      <textarea class="story" id="story" spellcheck="false" placeholder="Paste your story here, or open a .txt or .md file."></textarea>
+      <div class="stat" id="stat">No text yet</div>
+      <div class="btns">
+        <button class="btn grow" id="openfile">Open file</button>
+        <button class="btn grow" id="sample">Load sample</button>
+        <button class="btn danger" id="clear">New story</button>
+      </div>
+      <input type="file" id="file" accept=".txt,.md,.text,text/plain" hidden>
+    </div>
+    <button class="btn primary" id="autotag">Tag the dialogue</button>
+    <p class="help">Quotes in straight or curly double quotation marks are tagged. Copy text from a PDF or Word file and paste it here.</p>
+  </section>
+
+  <section class="view" id="v-library">
+    <div class="card">
+      <h2>Library</h2>
+      <p class="sub">Every story you open or write is kept here with its own cast, voices and choices.</p>
+      <div class="btns">
+        <button class="btn gold grow" id="lib-new">New story</button>
+        <button class="btn grow" id="lib-import">Import a file…</button>
+        <button class="btn grow" id="lib-browse">Browse folders</button>
+      </div>
+      <label class="f" for="lib-filter" style="margin-top:.75rem">Show</label>
+      <select class="in" id="lib-filter">
+        <option value="all">All stories</option><option value="untagged">Untagged</option><option value="partial">Partially tagged</option><option value="tagged">Tagged here</option><option value="pretagged">Pre-tagged (arrived tagged)</option>
+      </select>
+      <p class="help" id="lib-stat"></p>
+      <div id="lib-list"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-cast">
+    <div class="card">
+      <h2>Cast</h2>
+      <p class="sub">Each character speaks in their own voice. Tick the engines you want for a character and the voice list shows those engines.</p>
+      <div class="btns">
+        <button class="btn teal grow" id="detect">Find names in the story</button>
+        <button class="btn grow" id="addchar">Add character</button>
+      </div>
+      <label class="f" style="margin-top:.75rem">Same engine for everyone</label>
+      <div class="engs" id="allengs"></div>
+    </div>
+    <div class="card" id="sug" hidden></div>
+    <div id="castlist"></div>
+    <div class="card" id="narratorcard"></div>
+  </section>
+
+  <section class="view" id="v-read">
+    <div class="metacard">
+      <div class="metarow"><span class="lbl"><i></i>SPEAKER MATCHER</span><span class="pct" id="pct">0% tagged</span></div>
+      <div class="modes" role="group" aria-label="View">
+        <button id="mode-flow" class="on">Literary flow</button>
+        <button id="mode-queue">Review queue <em id="qcount">0</em></button>
+      </div>
+      <div class="modelbar btns">
+        <button class="btn teal grow" id="askmodel">Ask the on-device model</button>
+        <button class="btn" id="modelset">Model</button>
+        <button class="btn" id="acceptall">Accept best guesses</button>
+      </div>
+      <p class="help" id="modelstat" hidden></p>
+    </div>
+    <article class="flow" id="flow"></article>
+    <div id="queue" hidden></div>
+    <section class="stream" id="stream">
+      <button class="stream-h" id="streamtoggle" aria-expanded="false">
+        <span class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12"/></svg><span><b>Parsed stream</b><small>Backend [SPKR] format, live</small></span></span>
+        <span class="l"><span class="valid" id="valid">Valid syntax</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="code" id="code"></div>
+      <div class="stream-b"><button class="btn" id="voiceconf">Voice config</button><button class="btn gold" id="readfrom">Read from the start</button></div>
+    </section>
+  </section>
+
+  <section class="view" id="v-export">
+    <div class="card">
+      <h2>Export</h2>
+      <p class="sub" id="expsum"></p>
+      <div class="switch"><span>Voice cards<small>Adds |CARD the first time each character speaks</small></span><input type="checkbox" id="o-cards"></div>
+      <div class="switch"><span>Use best guesses<small>Quotes marked Guess keep their suggested speaker</small></span><input type="checkbox" id="o-guess"></div>
+      <div class="switch"><span>Keep quotation marks<small>Off follows the format in the Reading Room help</small></span><input type="checkbox" id="o-quotes"></div>
+      <div class="switch"><span>Tag narrator lines<small>Writes [SPKR: Narrator] before every narration line</small></span><input type="checkbox" id="o-narr"></div>
+    </div>
+    <div class="btns" style="margin-bottom:.875rem"><button class="btn gold grow" id="copy">Copy tagged text</button><button class="btn grow" id="download">Save .txt</button></div>
+    <div class="btns" style="margin-bottom:.875rem"><button class="btn grow" id="copystream">Copy backend stream</button><button class="btn grow" id="savestream">Save backend stream</button></div>
+    <div class="card"><h3>Preview</h3><pre class="out" id="preview"></pre></div>
+    <div class="card">
+      <h3>Audio files</h3>
+      <p class="sub">Reads the whole story with your cast voices and saves numbered files (WAV for Google, Piper and Kokoro; MP3 for Edge) into Scriptorium/readingroom/.</p>
+      <div class="btns"><button class="btn gold grow" id="audexp">Export audio files</button></div>
+      <p class="help" id="audstat" hidden></p>
+    </div>
+    <div class="card">
+      <h3>Cast sheet</h3>
+      <p class="sub">Save characters, aliases, engines, voices and cards to reuse in the next chapter or book.</p>
+      <div class="btns"><button class="btn grow" id="castsave">Save cast sheet</button><button class="btn grow" id="castload">Load cast sheet</button></div>
+      <input type="file" id="castfile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="view" id="v-screen"></section>
+</main>
+
+<div class="dock" id="dock" hidden>
+  <div class="dock-in">
+    <div class="dock-row">
+      <div class="dock-l"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="dock-t"><b id="dock-title">Ready to read</b><span id="dock-voice">Tap a sentence or press play</span></div></div>
+      <div class="dock-r">
+        <button class="ib" id="prev" aria-label="Previous sentence"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h2v12H7zM20 6v12L10 12z"/></svg></button>
+        <button class="ib play" id="play" aria-label="Play"></button>
+        <button class="ib" id="next" aria-label="Next sentence"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 6h2v12h-2zM4 18V6l10 6z"/></svg></button>
+        <button class="spd" id="spd" aria-label="Speed">1.0×</button>
+      </div>
+    </div>
+    <div class="bar" id="bar"><i id="barfill"></i></div>
+  </div>
+</div>
+
+<nav class="bottom" id="nav" aria-label="Sections">
+  <button data-v="library"><span class="n"></span><span>Library</span></button>
+  <button data-v="import" class="on"><span class="n"></span><span>Story</span></button>
+  <button data-v="cast"><span class="n"></span><span>Cast</span></button>
+  <button data-v="read"><span class="n" id="readbadge"></span><span>Read</span></button>
+  <button data-v="export"><span class="n"></span><span>Export</span></button>
+</nav>
+
+<dialog id="qdlg">
+  <h3>Read aloud</h3>
+  <p class="sub" id="q-txt" style="max-height:30vh;overflow:auto"></p>
+  <div class="btns"><button class="btn gold grow" id="q-read">Read aloud</button><button class="btn grow" id="q-use">Use as story</button></div>
+  <div class="btns" style="margin-top:.5rem"><button class="btn grow" id="q-close">Close</button></div>
+</dialog>
+<dialog class="sheet" id="sheet"><div id="sheet-body"></div></dialog>
+<dialog id="ask"><h3 id="ask-t"></h3><p class="sub" id="ask-m"></p><input class="in" id="ask-in" autocomplete="off"><div class="btns" style="margin-top:1rem"><button class="btn gold grow" id="ask-ok">OK</button><button class="btn grow" id="ask-no">Cancel</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/log.js"></script>
+<script src="js/util.js"></script>
+<script src="js/text.js"></script>
+<script src="data/edge-catalog.js"></script>
+<script src="js/voices.js"></script>
+<script src="js/core.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/views.js"></script>
+<script src="js/read.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/v31-addons.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+build/
+cache/
+libs/
+src/
+pom.xml
+*.apk
+*.keystore
+*.idsig

@@ -1,0 +1,166 @@
+name: Build Reading Room Studio APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VER: "3.1.0"
+      VCODE: "310"
+      GENIEX_VERSION: "0.8.0"
+      SHERPA_VER: "1.13.8"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android SDK 35 + Build Tools 35.0.0
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Ensure Kotlin compiler (kotlinc)
+        run: |
+          if ! command -v kotlinc >/dev/null; then
+            KURL=$(curl -fsSL https://api.github.com/repos/JetBrains/kotlin/releases/latest \
+              | python3 -c 'import sys,json; d=json.load(sys.stdin); print([a["browser_download_url"] for a in d["assets"] if a["name"].startswith("kotlin-compiler-") and a["name"].endswith(".zip")][0])')
+            curl -fL -o /tmp/kotlin.zip "$KURL"
+            unzip -q /tmp/kotlin.zip -d /tmp
+            echo "/tmp/kotlinc/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Cache Maven & Sherpa-ONNX
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            cache/sherpa-1.13.8
+          key: rr-deps-${{ env.GENIEX_VERSION }}-${{ env.SHERPA_VER }}
+
+      - name: Fetch Sherpa-ONNX native libs & Kotlin API
+        run: |
+          SP="cache/sherpa-$SHERPA_VER"
+          mkdir -p "$SP"
+          if [ ! -s "$SP/libsherpa-onnx-jni.so" ] || [ ! -s "$SP/Tts.kt" ]; then
+            curl -fL -o "$SP/android.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$SHERPA_VER/sherpa-onnx-v$SHERPA_VER-android.tar.bz2"
+            tar xjf "$SP/android.tar.bz2" -C "$SP" ./jniLibs/arm64-v8a/libsherpa-onnx-jni.so ./jniLibs/arm64-v8a/libonnxruntime.so
+            cp "$SP/jniLibs/arm64-v8a/libsherpa-onnx-jni.so" "$SP/jniLibs/arm64-v8a/libonnxruntime.so" "$SP/"
+            curl -fL -o "$SP/Tts.kt" "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v$SHERPA_VER/sherpa-onnx/kotlin-api/Tts.kt"
+            rm -f "$SP/android.tar.bz2"
+          fi
+
+      - name: Fetch GenieX SDK via Maven & unpack AARs
+        run: |
+          mkdir -p build/classes build/dex build/apkroot/lib/arm64-v8a build/aars libs
+          cat > pom.xml <<POM
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>com.feisttech</groupId><artifactId>rr-fetch</artifactId><version>1</version><packaging>pom</packaging>
+            <dependencies>
+              <dependency><groupId>com.qualcomm.qti</groupId><artifactId>geniex-android</artifactId><version>$GENIEX_VERSION</version><type>aar</type></dependency>
+              <dependency><groupId>org.jetbrains.kotlinx</groupId><artifactId>kotlinx-coroutines-android</artifactId><version>1.10.2</version></dependency>
+            </dependencies>
+          </project>
+          POM
+          mvn -q -B dependency:copy-dependencies -DoutputDirectory=libs -DincludeScope=runtime
+          : > build/cp.txt
+          for a in libs/*.aar; do
+            n=$(basename "$a" .aar)
+            mkdir -p "build/aars/$n"
+            unzip -q -o "$a" -d "build/aars/$n"
+            [ -f "build/aars/$n/classes.jar" ] && echo "build/aars/$n/classes.jar" >> build/cp.txt
+            if ls "build/aars/$n/jni/arm64-v8a/"*.so >/dev/null 2>&1; then
+              cp "build/aars/$n/jni/arm64-v8a/"*.so build/apkroot/lib/arm64-v8a/
+            fi
+            for j in "build/aars/$n/libs/"*.jar; do [ -f "$j" ] && echo "$j" >> build/cp.txt; done
+          done
+          for j in libs/*.jar; do [ -f "$j" ] && echo "$j" >> build/cp.txt; done
+          KHOME=$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")
+          grep -q 'kotlin-stdlib' build/cp.txt || { cp "$KHOME/lib/kotlin-stdlib.jar" build/ && echo "build/kotlin-stdlib.jar" >> build/cp.txt; }
+          cp "cache/sherpa-$SHERPA_VER/libsherpa-onnx-jni.so" "cache/sherpa-$SHERPA_VER/libonnxruntime.so" build/apkroot/lib/arm64-v8a/
+
+      - name: Inject GenieX imports & compile Kotlin
+        run: |
+          rm -rf src && mkdir -p src/com/feisttech/readingroom src/com/k2fsa
+          cp src.tpl/*.kt src/com/feisttech/readingroom/
+          rm -f src/com/feisttech/readingroom/LocalTtsDisabled.kt
+          cp "cache/sherpa-$SHERPA_VER/Tts.kt" src/com/k2fsa/Tts.kt
+
+          GENIEX_CP=$(grep -i geniex build/cp.txt | tr '\n' ' ')
+          OTHER_CP=$(grep -vi geniex build/cp.txt | tr '\n' ' ')
+          python3 - src/com/feisttech/readingroom/Engine.kt $GENIEX_CP $OTHER_CP <<'PY'
+          import sys, zipfile
+          need = ["GenieXSdk","ModelManagerWrapper","ModelPullInput","HubSource","LlmWrapper",
+                  "LlmCreateInput","ModelConfig","ChatMessage","GenerationConfig","LlmStreamResult"]
+          found = {}
+          for j in sys.argv[2:]:
+              try: names = zipfile.ZipFile(j).namelist()
+              except Exception: continue
+              for n in names:
+                  if n.endswith(".class") and "$" not in n:
+                      s = n.rsplit("/", 1)[-1][:-6]
+                      if s in need and s not in found:
+                          found[s] = n[:-6].replace("/", ".")
+          missing = [n for n in need if n not in found]
+          if missing:
+              raise SystemExit("Missing SDK classes: " + ", ".join(missing))
+          src = open(sys.argv[1]).read().replace("//IMPORTS//", "\n".join("import " + found[n] for n in need))
+          open(sys.argv[1], "w").write(src)
+          PY
+
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          CP="$ANDROID_JAR:$(paste -sd: build/cp.txt)"
+          kotlinc -jvm-target 17 -nowarn -cp "$CP" -d build/classes $(find src -name '*.kt' | sort)
+
+      - name: Dex, package & sign APK
+        env:
+          SUITE_KEYSTORE_B64: ${{ secrets.SUITE_KEYSTORE_B64 }}
+          SUITE_KEYSTORE_PASS: ${{ secrets.SUITE_KEYSTORE_PASS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+
+          mapfile -t classes < <(find build/classes -name '*.class' -type f | sort)
+          mapfile -t jars < build/cp.txt
+          "$BT/d8" --lib "$ANDROID_JAR" --min-api 27 --output build/dex "${classes[@]}" "${jars[@]}"
+
+          "$BT/aapt2" compile --dir res -o build/res.zip
+          ASSET_ARGS=(-A assets)
+          for d in build/aars/*/assets; do [ -d "$d" ] && ASSET_ARGS+=(-A "$d"); done
+          "$BT/aapt2" link -I "$ANDROID_JAR" "${ASSET_ARGS[@]}" --manifest AndroidManifest.xml \
+            --min-sdk-version 27 --target-sdk-version 35 --version-code "$VCODE" --version-name "$VER" \
+            -o build/base.apk build/res.zip
+
+          cp build/base.apk build/unsigned.apk
+          (cd build/dex && zip -q -D ../unsigned.apk *.dex)
+          (cd build/apkroot && zip -q -r -D ../unsigned.apk lib)
+          "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+
+          KSPW="${SUITE_KEYSTORE_PASS:-123456}"
+          if [ -n "$SUITE_KEYSTORE_B64" ]; then
+            echo "$SUITE_KEYSTORE_B64" | base64 -d > build/suite.keystore
+          else
+            keytool -genkeypair -keystore build/suite.keystore -storepass "$KSPW" -keypass "$KSPW" -alias suite \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=FeistTech Suite, O=FeistTech, C=US'
+          fi
+
+          APK="build/FeistTech-Reading-Room-v${VER}.apk"
+          cp build/aligned.apk "$APK"
+          "$BT/apksigner" sign --ks build/suite.keystore --ks-key-alias suite --ks-pass pass:"$KSPW" --key-pass pass:"$KSPW" "$APK"
+          "$BT/apksigner" verify "$APK"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeistTech-Reading-Room-v3.1.0
+          path: build/FeistTech-Reading-Room-v3.1.0.apk
