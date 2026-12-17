@@ -264,25 +264,3 @@ object Engine {
         return sb.toString()
     }
 }
-
-/** Keeps reading and model work alive when the screen is off. */
-class KeepAliveService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel("readingroom", "Reading Room", NotificationManager.IMPORTANCE_LOW))
-        val n = Notification.Builder(this, "readingroom")
-            .setContentTitle("Reading Room")
-            .setContentText("Reading aloud or working on a story")
-            .setSmallIcon(android.R.drawable.stat_sys_headset)
-            .setOngoing(true)
-            .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(2, n)
-        }
-        return START_NOT_STICKY
-    }
-}

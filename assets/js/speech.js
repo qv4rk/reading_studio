@@ -94,7 +94,11 @@
     });
   }
   function advance() {
-    stopTimers(); Player.i++; RR.S.story.pos = Player.i; RR.save();
+    stopTimers();
+    if (RR.AB && RR.AB.on && RR.AB.a != null && RR.AB.b != null && RR.AB.b >= RR.AB.a && Player.i >= RR.AB.b) {
+      Player.i = RR.AB.a; RR.S.story.pos = Player.i; Player.tk++; speakCurrent(); return;
+    }
+    Player.i++; RR.S.story.pos = Player.i; RR.save();
     if (Player.i >= RR.U.length) { Player.i = 0; RR.S.story.pos = 0; Player.stop(true); return; }
     Player.tk++; speakCurrent();
   }

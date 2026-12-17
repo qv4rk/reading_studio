@@ -24,7 +24,7 @@
     const el = $('#flow .s[data-u="' + u + '"]'); if (!el) return;
     el.classList.add('act'); Hi.u = u; Hi.el = el; Hi.text = el.textContent;
     const w = wordsHtml(Hi.text); el.innerHTML = w.html; Hi.offs = w.offs; Hi.ws = $$('.w', el); Hi.cur = -1;
-    if (scroll) {
+    if (scroll && RR.followPlay !== false) {
       const r = el.getBoundingClientRect(), mr = $('#main').getBoundingClientRect(), dk = $('#dock').getBoundingClientRect();
       const bottom = dk.height ? dk.top : mr.bottom;
       if (r.top < mr.top + 70 || r.bottom > bottom - 30) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -39,6 +39,7 @@
     if (u) { for (let k = RR.Heads.length - 1; k >= 0; k--) { if (RR.Heads[k].p <= u.p) { title = RR.Heads[k].text; break; } } if (!RR.Heads.length) title = 'Your story'; }
     $('#dock-title').textContent = title;
     const v = RR.voiceFor(u); $('#dock-voice').textContent = v.name + ' · ' + v.label;
+    if (NAT && NAT.updateMediaState) { try { NAT.updateMediaState(title, v.name + ' · ' + v.label, !!Pl.playing); } catch (_) {} }
     $('#barfill').style.width = (RR.U.length ? Math.round(100 * Pl.i / RR.U.length) : 0) + '%';
     $('#spd').textContent = (SET().rate || 1).toFixed(2).replace(/0$/, '').replace(/\.$/, '.0') + '×';
   }
@@ -201,7 +202,7 @@
       if (!inst) body += '\n/no_think';
       const sys = 'You label who speaks a quoted line in a novel. Answer with a single number and nothing else.';
       let out;
-      try { out = await transport([{ role: 'system', content: sys }, { role: 'user', content: body }], inst ? 6 : 14); }
+      try { out = await transport([{ role: 'system', content: sys }, { role: 'user', content: body }], inst ? 6 : 14); if (RR.logAiMarkdown) RR.logAiMarkdown('Quote #' + (q.id + 1), body, out); }
       catch (err) { const msg = String(err && err.message || err); if (/too long/i.test(msg) && lv < SHRINK.length - 1) continue; if (/too long/i.test(msg)) return -1; throw err; }
       out = String(out || '').replace(/<think>[\s\S]*?<\/think>/g, ''); if (/<think>/.test(out)) return null;
       const m = out.match(/\d+/); if (!m) return null; const k = parseInt(m[0], 10);

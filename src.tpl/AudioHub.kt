@@ -87,6 +87,7 @@ class AudioHub(private val ctx: Context, private val emit: (String) -> Unit, pri
 
     fun speak(id: String, engine: String, voice: String, text: String, rate: Float, pitch: Float) {
         current = id
+        AudioFocusHelper.request(ctx)
         if (engine == "google" || engine.isEmpty()) {
             stopPlayer()
             google.speak(id, text, voice, rate, pitch)
@@ -166,6 +167,7 @@ class AudioHub(private val ctx: Context, private val emit: (String) -> Unit, pri
 
     fun stop() {
         current = ""
+        AudioFocusHelper.abandon()
         google.stop()
         stopPlayer()
     }

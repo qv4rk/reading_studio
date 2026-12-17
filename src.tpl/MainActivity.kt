@@ -398,7 +398,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun appInfo(): String {
             val o = JSONObject()
-            o.put("version", "3.0.0").put("package", packageName).put("sdk", Build.VERSION.SDK_INT).put("android", Build.VERSION.RELEASE)
+            o.put("version", "3.2.0").put("package", packageName).put("sdk", Build.VERSION.SDK_INT).put("android", Build.VERSION.RELEASE)
             o.put("device", Build.MANUFACTURER + " " + Build.MODEL)
             o.put("soc", if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL else "n/a")
             o.put("filesDir", filesDir.absolutePath).put("dataDir", filesDir.parentFile?.absolutePath ?: "")

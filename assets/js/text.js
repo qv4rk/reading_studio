@@ -276,7 +276,7 @@
 
   /* ---------- tagged text ---------- */
   function hasTags(t) { return /\[SPKR:/i.test(String(t || '')); }
-  function normKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9À-￿]+/g, ' ').trim().slice(0, 60); }
+  function normKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, ' ').trim().slice(0, 60); }
   function parseTagged(raw) {
     const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
     const tagRe = /^\s*\[SPKR:\s*([^\]|]*?)\s*(?:\|\s*([^\]]*?)\s*)?\]\s*(.*)$/i;
