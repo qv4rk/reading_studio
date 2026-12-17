@@ -62,7 +62,7 @@ object Engine {
         for ((hub, label, mb) in known) {
             val o = JSONObject().put("name", hub).put("label", label).put("fallbackMb", mb)
             try {
-                val p = ModelManagerWrapper.getPaths(hub)
+                val p = kotlinx.coroutines.runBlocking { ModelManagerWrapper.getPaths(hub) }
                 if (p != null) {
                     val f = File(p.model_path)
                     o.put("path", f.absolutePath).put("exists", f.exists()).put("dir", f.isDirectory)
@@ -89,7 +89,7 @@ object Engine {
             for ((hub, _, mb) in known) if (hub == name) {
                 fallback = mb
                 try {
-                    val p = ModelManagerWrapper.getPaths(hub)
+                    val p = kotlinx.coroutines.runBlocking { ModelManagerWrapper.getPaths(hub) }
                     if (p != null) { val f = File(p.model_path); files = if (f.isDirectory) f else f.parentFile }
                 } catch (t: Throwable) {
                 }
